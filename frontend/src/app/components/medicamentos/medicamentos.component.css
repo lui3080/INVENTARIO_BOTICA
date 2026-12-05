@@ -1,0 +1,16 @@
+:host {
+  display: block;
+}
+
+.table td {
+  font-size: 0.92rem;
+}
+
+.pagination .page-link {
+  min-width: 38px;
+  text-align: center;
+}
+
+.form-text {
+  font-size: 0.78rem;
+}

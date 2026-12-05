@@ -1,0 +1,24 @@
+# Blueprint OPCIONAL de Render.
+# Si se usa, Render crea el servicio y pide los valores secretos al desplegar.
+# Tambien se puede crear el Web Service a mano con Docker y estas mismas variables.
+services:
+  - type: web
+    name: botica-upn
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_POOL_SIZE
+        value: "2"
+      - key: JPA_SHOW_SQL
+        value: "false"

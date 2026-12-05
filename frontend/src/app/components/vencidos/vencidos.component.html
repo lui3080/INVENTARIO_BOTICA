@@ -1,0 +1,464 @@
+<section class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">Medicamentos Vencidos</h1>
+    <p class="text-muted mb-0">
+      Lista automática por fecha de vencimiento y registro transaccional de bajas con descuento de stock.
+    </p>
+  </div>
+  <button
+    type="button"
+    class="btn btn-danger"
+    (click)="abrirFormulario()"
+    [disabled]="mostrarFormulario()">
+    + Registrar baja
+  </button>
+</section>
+
+@if (mensajeOk()) {
+  <div class="alert alert-success alert-dismissible fade show" role="alert">
+    {{ mensajeOk() }}
+    <button type="button" class="btn-close" aria-label="Cerrar" (click)="mensajeOk.set('')"></button>
+  </div>
+}
+
+@if (mensajeError()) {
+  <div class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+    <span>{{ mensajeError() }}</span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="cargarVencidos(); cargarBajas()">
+      Reintentar
+    </button>
+  </div>
+}
+
+<div class="alert alert-light border small" role="note">
+  <strong>Operación transaccional:</strong> al registrar una baja se descuentan las unidades del stock y se guarda el
+  registro en la tabla de vencidos. Si ocurre un error, Spring ejecuta <strong>ROLLBACK</strong> y ninguna de las dos
+  operaciones queda guardada. Use la casilla <em>Simular error</em> para comprobarlo.
+</div>
+
+@if (mostrarFormulario()) {
+  <div class="card mb-3 border-danger">
+    <div class="card-body">
+      <h2 class="h5 mb-3">Registrar baja de medicamento vencido</h2>
+      <form #formBaja="ngForm" (ngSubmit)="registrar()">
+        <div class="row g-3">
+          <div class="col-12 col-md-5">
+            <label class="form-label" for="medicamentoId">Medicamento *</label>
+            <select
+              id="medicamentoId"
+              name="medicamentoId"
+              class="form-select"
+              required
+              [(ngModel)]="form.medicamentoId">
+              <option [ngValue]="null">Seleccione un medicamento...</option>
+              @for (medicamento of medicamentos(); track medicamento.id) {
+                <option [ngValue]="medicamento.id">
+                  {{ medicamento.nombre }} ({{ medicamento.codigo }}) - vence
+                  {{ medicamento.fechaVencimiento | date: 'dd/MM/yyyy' }}
+                </option>
+              }
+            </select>
+            <div class="form-text">Solo se aceptan medicamentos cuya fecha de vencimiento ya pasó.</div>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label" for="cantidad">Cantidad *</label>
+            <input
+              id="cantidad"
+              name="cantidad"
+              type="number"
+              class="form-control"
+              required
+              min="1"
+              step="1"
+              [(ngModel)]="form.cantidad" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label" for="responsable">Responsable *</label>
+            <input
+              id="responsable"
+              name="responsable"
+              type="text"
+              class="form-control"
+              required
+              minlength="3"
+              maxlength="120"
+              placeholder="Q.F. María López"
+              [(ngModel)]="form.responsable" />
+          </div>
+          <div class="col-12 col-md-3">
+            <label class="form-label" for="motivo">Motivo *</label>
+            <input
+              id="motivo"
+              name="motivo"
+              type="text"
+              class="form-control"
+              required
+              minlength="3"
+              maxlength="150"
+              [(ngModel)]="form.motivo" />
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="observacion">Observación</label>
+            <textarea
+              id="observacion"
+              name="observacion"
+              class="form-control"
+              rows="2"
+              maxlength="250"
+              placeholder="Detalle opcional del retiro o destrucción"
+              [(ngModel)]="form.observacion"></textarea>
+          </div>
+          <div class="col-12">
+            <div class="form-check">
+              <input
+                id="simularError"
+                name="simularError"
+                type="checkbox"
+                class="form-check-input"
+                [(ngModel)]="form.simularError" />
+              <label class="form-check-label" for="simularError">
+                Simular error después de guardar (demostración de ROLLBACK)
+              </label>
+            </div>
+            <div class="form-text text-danger">
+              El backend descuenta el stock, registra la baja y luego lanza una excepción para que Spring revierta
+              ambas operaciones.
+            </div>
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-3">
+          <button type="submit" class="btn btn-success" [disabled]="guardando() || formBaja.invalid">
+            {{ guardando() ? 'Registrando...' : 'Registrar baja' }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            [disabled]="guardando()"
+            (click)="cancelarFormulario()">
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (editandoId() !== null) {
+  <div class="card mb-3 border-warning">
+    <div class="card-body">
+      <h2 class="h5 mb-3">Editar baja #{{ editandoId() }}</h2>
+      <form (ngSubmit)="guardarEdicion()">
+        <div class="row g-3">
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="editarMotivo">Motivo *</label>
+            <input
+              id="editarMotivo"
+              name="editarMotivo"
+              type="text"
+              class="form-control"
+              required
+              minlength="3"
+              maxlength="150"
+              [(ngModel)]="formEdicion.motivo" />
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="editarResponsable">Responsable *</label>
+            <input
+              id="editarResponsable"
+              name="editarResponsable"
+              type="text"
+              class="form-control"
+              required
+              minlength="3"
+              maxlength="120"
+              [(ngModel)]="formEdicion.responsable" />
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="editarObservacion">Observación</label>
+            <input
+              id="editarObservacion"
+              name="editarObservacion"
+              type="text"
+              class="form-control"
+              maxlength="250"
+              [(ngModel)]="formEdicion.observacion" />
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-3">
+          <button type="submit" class="btn btn-success" [disabled]="guardando()">
+            {{ guardando() ? 'Guardando...' : 'Guardar cambios' }}
+          </button>
+          <button type="button" class="btn btn-outline-secondary" (click)="cancelarEdicion()">
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<ul class="nav nav-tabs mt-4" role="tablist">
+  <li class="nav-item" role="presentation">
+    <button
+      type="button"
+      class="nav-link"
+      [class.active]="tab() === 'porFecha'"
+      (click)="cambiarTab('porFecha')">
+      Lista por fecha de vencimiento
+      <span class="badge bg-secondary ms-1">{{ totalElementosVencidos }}</span>
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button
+      type="button"
+      class="nav-link"
+      [class.active]="tab() === 'bajas'"
+      (click)="cambiarTab('bajas')">
+      Bajas registradas
+      <span class="badge bg-secondary ms-1">{{ totalElementosBajas }}</span>
+    </button>
+  </li>
+</ul>
+
+<div class="card border-top-0">
+  <div class="card-body">
+    @if (tab() === 'porFecha') {
+      <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+        <form class="d-flex flex-wrap gap-2 align-items-end" (ngSubmit)="buscarVencidos()">
+          <div>
+            <label class="form-label" for="nombreVencidos">Buscar por nombre</label>
+            <input
+              id="nombreVencidos"
+              name="nombreVencidos"
+              type="text"
+              class="form-control"
+              placeholder="Ej. jarabe"
+              [(ngModel)]="nombreVencidos" />
+          </div>
+          <button type="submit" class="btn btn-primary">Buscar</button>
+        </form>
+        <div class="d-flex align-items-center gap-2">
+          <label class="form-label mb-0" for="tamanioVencidos">Filas por página</label>
+          <select
+            id="tamanioVencidos"
+            class="form-select form-select-sm w-auto"
+            [ngModel]="tamanioVencidos"
+            (ngModelChange)="cambiarTamanioVencidos($event)">
+            <option [ngValue]="5">5</option>
+            <option [ngValue]="10">10</option>
+            <option [ngValue]="20">20</option>
+          </select>
+        </div>
+      </div>
+
+      @if (cargando()) {
+        <div class="alert alert-info d-flex align-items-center gap-2 mb-0" role="status">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+          Cargando medicamentos vencidos...
+        </div>
+      } @else if (vencidos().length === 0) {
+        <div class="alert alert-warning mb-0" role="alert">
+          No se encontraron medicamentos vencidos con los filtros seleccionados.
+        </div>
+      } @else {
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Medicamento</th>
+                <th class="text-end">Stock</th>
+                <th>Vencimiento</th>
+                <th>Días</th>
+                <th>Estado</th>
+                <th class="text-end">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (medicamento of vencidos(); track medicamento.id) {
+                <tr>
+                  <td><span class="codigo-medicamento">{{ medicamento.codigo }}</span></td>
+                  <td>
+                    <div class="fw-semibold">{{ medicamento.nombre }}</div>
+                    <small class="text-muted">{{ medicamento.laboratorio }}</small>
+                  </td>
+                  <td class="text-end">{{ medicamento.stock }}</td>
+                  <td>{{ medicamento.fechaVencimiento | date: 'dd/MM/yyyy' }}</td>
+                  <td>
+                    @if (medicamento.diasParaVencer !== undefined && medicamento.diasParaVencer < 0) {
+                      <span class="text-danger fw-semibold">
+                        {{ -medicamento.diasParaVencer }} días vencido
+                      </span>
+                    } @else {
+                      {{ medicamento.diasParaVencer ?? 0 }} días
+                    }
+                  </td>
+                  <td>
+                    <span class="badge badge-vencido">{{ medicamento.estadoVencimiento }}</span>
+                  </td>
+                  <td class="text-end">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-danger"
+                      (click)="abrirFormulario(medicamento)">
+                      Dar de baja
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+          <small class="text-muted">Página {{ paginaVencidos + 1 }} de {{ totalPaginasVencidos }}</small>
+          <nav aria-label="Paginación de medicamentos vencidos">
+            <ul class="pagination pagination-sm mb-0">
+              <li class="page-item" [class.disabled]="primeraVencidos || cargando()">
+                <button
+                  type="button"
+                  class="page-link"
+                  [disabled]="primeraVencidos || cargando()"
+                  (click)="anteriorVencidos()">
+                  Anterior
+                </button>
+              </li>
+              @for (p of paginasVencidos(); track p) {
+                <li class="page-item" [class.active]="p === paginaVencidos">
+                  <button type="button" class="page-link" (click)="irPaginaVencidos(p)">{{ p + 1 }}</button>
+                </li>
+              }
+              <li class="page-item" [class.disabled]="ultimaVencidos || cargando()">
+                <button
+                  type="button"
+                  class="page-link"
+                  [disabled]="ultimaVencidos || cargando()"
+                  (click)="siguienteVencidos()">
+                  Siguiente
+                </button>
+              </li>
+            </ul>
+          </nav>
+        </div>
+      }
+    } @else {
+      <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+        <form class="d-flex flex-wrap gap-2 align-items-end" (ngSubmit)="buscarBajas()">
+          <div>
+            <label class="form-label" for="nombreBajas">Buscar por medicamento</label>
+            <input
+              id="nombreBajas"
+              name="nombreBajas"
+              type="text"
+              class="form-control"
+              placeholder="Ej. jarabe"
+              [(ngModel)]="nombreBajas" />
+          </div>
+          <button type="submit" class="btn btn-primary">Buscar</button>
+        </form>
+        <div class="d-flex align-items-center gap-2">
+          <label class="form-label mb-0" for="tamanioBajas">Filas por página</label>
+          <select
+            id="tamanioBajas"
+            class="form-select form-select-sm w-auto"
+            [ngModel]="tamanioBajas"
+            (ngModelChange)="cambiarTamanioBajas($event)">
+            <option [ngValue]="5">5</option>
+            <option [ngValue]="10">10</option>
+            <option [ngValue]="20">20</option>
+          </select>
+        </div>
+      </div>
+
+      @if (cargando()) {
+        <div class="alert alert-info d-flex align-items-center gap-2 mb-0" role="status">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+          Cargando bajas registradas...
+        </div>
+      } @else if (bajas().length === 0) {
+        <div class="alert alert-warning mb-0" role="alert">
+          No hay bajas registradas con los filtros seleccionados.
+        </div>
+      } @else {
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Medicamento</th>
+                <th class="text-end">Cantidad</th>
+                <th class="text-end">Costo pérdida</th>
+                <th>Fecha de baja</th>
+                <th>Motivo</th>
+                <th>Responsable</th>
+                <th class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (baja of bajas(); track baja.id) {
+                <tr>
+                  <td class="fw-semibold">{{ baja.medicamento.nombre }}</td>
+                  <td class="text-end">{{ baja.cantidad }}</td>
+                  <td class="text-end fw-semibold text-danger text-nowrap">
+                    S/ {{ baja.costoPerdida | number: '1.2-2' }}
+                  </td>
+                  <td>{{ baja.fechaBaja | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td>{{ baja.motivo }}</td>
+                  <td>{{ baja.responsable }}</td>
+                  <td class="text-end text-nowrap">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-primary me-1"
+                      title="Editar baja"
+                      aria-label="Editar baja"
+                      (click)="editar(baja)">
+                      <i class="bi bi-pencil-square"></i>
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-danger"
+                      title="Anular baja"
+                      aria-label="Anular baja"
+                      (click)="anular(baja)">
+                      <i class="bi bi-arrow-counterclockwise"></i>
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+          <small class="text-muted">Página {{ paginaBajas + 1 }} de {{ totalPaginasBajas }}</small>
+          <nav aria-label="Paginación de bajas registradas">
+            <ul class="pagination pagination-sm mb-0">
+              <li class="page-item" [class.disabled]="primeraBajas || cargando()">
+                <button
+                  type="button"
+                  class="page-link"
+                  [disabled]="primeraBajas || cargando()"
+                  (click)="anteriorBajas()">
+                  Anterior
+                </button>
+              </li>
+              @for (p of paginasBajas(); track p) {
+                <li class="page-item" [class.active]="p === paginaBajas">
+                  <button type="button" class="page-link" (click)="irPaginaBajas(p)">{{ p + 1 }}</button>
+                </li>
+              }
+              <li class="page-item" [class.disabled]="ultimaBajas || cargando()">
+                <button
+                  type="button"
+                  class="page-link"
+                  [disabled]="ultimaBajas || cargando()"
+                  (click)="siguienteBajas()">
+                  Siguiente
+                </button>
+              </li>
+            </ul>
+          </nav>
+        </div>
+      }
+    }
+  </div>
+</div>

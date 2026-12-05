@@ -1,0 +1,16 @@
+.git
+.gitignore
+.gitattributes
+.env
+.env.*
+**/.env
+**/.env.*
+**/node_modules
+**/dist
+**/.angular
+**/target
+**/*.log
+.vscode
+.idea
+*.md
+backend/src/main/resources/static

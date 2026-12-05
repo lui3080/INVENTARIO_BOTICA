@@ -1,0 +1,335 @@
+<section class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">Registro de Medicamentos</h1>
+    <p class="text-muted mb-0">
+      Catálogo con CRUD completo, paginación en el servidor y búsqueda avanzada por nombre, precio y stock.
+    </p>
+  </div>
+  <button type="button" class="btn btn-primary" (click)="abrirFormulario()" [disabled]="modoFormulario()">
+    + Nuevo medicamento
+  </button>
+</section>
+
+@if (mensajeOk()) {
+  <div class="alert alert-success alert-dismissible fade show" role="alert">
+    {{ mensajeOk() }}
+    <button type="button" class="btn-close" aria-label="Cerrar" (click)="mensajeOk.set('')"></button>
+  </div>
+}
+
+@if (mensajeError()) {
+  <div class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+    <span>{{ mensajeError() }}</span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="cargar()">Reintentar</button>
+  </div>
+}
+
+<div class="card mb-3">
+  <div class="card-body">
+    <h2 class="h6 text-uppercase text-muted mb-3">Búsqueda avanzada</h2>
+    <form #formFiltros="ngForm" (ngSubmit)="buscar()">
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-4">
+          <label class="form-label" for="filtroNombre">Nombre</label>
+          <input
+            id="filtroNombre"
+            name="filtroNombre"
+            type="text"
+            class="form-control"
+            placeholder="Ej. paracetamol"
+            [(ngModel)]="filtros.nombre" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label" for="filtroPrecioMin">Precio mín.</label>
+          <input
+            id="filtroPrecioMin"
+            name="filtroPrecioMin"
+            type="number"
+            class="form-control"
+            min="0"
+            step="0.01"
+            [(ngModel)]="filtros.precioMin" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label" for="filtroPrecioMax">Precio máx.</label>
+          <input
+            id="filtroPrecioMax"
+            name="filtroPrecioMax"
+            type="number"
+            class="form-control"
+            min="0"
+            step="0.01"
+            [(ngModel)]="filtros.precioMax" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label" for="filtroStockMin">Stock mínimo</label>
+          <input
+            id="filtroStockMin"
+            name="filtroStockMin"
+            type="number"
+            class="form-control"
+            min="0"
+            [(ngModel)]="filtros.stockMin" />
+        </div>
+        <div class="col-6 col-md-2 d-flex gap-2">
+          <button type="submit" class="btn btn-primary flex-fill">Buscar</button>
+          <button type="button" class="btn btn-outline-secondary flex-fill" (click)="limpiarFiltros()">
+            Limpiar
+          </button>
+        </div>
+      </div>
+      @if (busquedaAvanzada()) {
+        <p class="small text-muted mb-0 mt-2">Filtro avanzado activo. Los resultados se paginan en el backend.</p>
+      }
+    </form>
+  </div>
+</div>
+
+@if (modoFormulario()) {
+  <div class="card mb-3 border-primary">
+    <div class="card-body">
+      <h2 class="h5 mb-3">
+        {{ editandoId() !== null ? 'Editar medicamento' : 'Nuevo medicamento' }}
+      </h2>
+      <form #formMedicamento="ngForm" (ngSubmit)="guardar()">
+        <div class="row g-3">
+          <div class="col-12 col-md-3">
+            <label class="form-label" for="codigo">Código *</label>
+            <input
+              id="codigo"
+              name="codigo"
+              type="text"
+              class="form-control"
+              required
+              minlength="4"
+              maxlength="12"
+              placeholder="MED-011"
+              [(ngModel)]="form.codigo" />
+            <div class="form-text">Entre 4 y 12 caracteres.</div>
+          </div>
+          <div class="col-12 col-md-5">
+            <label class="form-label" for="nombre">Nombre *</label>
+            <input
+              id="nombre"
+              name="nombre"
+              type="text"
+              class="form-control"
+              required
+              minlength="3"
+              maxlength="100"
+              placeholder="Ej. Paracetamol 500 mg"
+              [(ngModel)]="form.nombre" />
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label" for="laboratorio">Laboratorio *</label>
+            <input
+              id="laboratorio"
+              name="laboratorio"
+              type="text"
+              class="form-control"
+              required
+              minlength="3"
+              maxlength="100"
+              placeholder="Ej. Laboratorios Bagó"
+              [(ngModel)]="form.laboratorio" />
+          </div>
+          <div class="col-12 col-md-3">
+            <label class="form-label" for="tipo">Tipo *</label>
+            <select id="tipo" name="tipo" class="form-select" required [(ngModel)]="form.tipo">
+              <option value="Tableta">Tableta</option>
+              <option value="Cápsula">Cápsula</option>
+              <option value="Jarabe">Jarabe</option>
+              <option value="Solución">Solución</option>
+              <option value="Sobre">Sobre</option>
+              <option value="Gel">Gel</option>
+              <option value="Crema">Crema</option>
+              <option value="Inyectable">Inyectable</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label" for="precio">Precio (S/) *</label>
+            <input
+              id="precio"
+              name="precio"
+              type="number"
+              class="form-control"
+              required
+              min="0.01"
+              step="0.01"
+              [(ngModel)]="form.precio" />
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label" for="stock">Stock *</label>
+            <input
+              id="stock"
+              name="stock"
+              type="number"
+              class="form-control"
+              required
+              min="0"
+              step="1"
+              [(ngModel)]="form.stock" />
+          </div>
+          <div class="col-12 col-md-3">
+            <label class="form-label" for="fechaVencimiento">Fecha de vencimiento *</label>
+            <input
+              id="fechaVencimiento"
+              name="fechaVencimiento"
+              type="date"
+              class="form-control"
+              required
+              [(ngModel)]="form.fechaVencimiento" />
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-3">
+          <button type="submit" class="btn btn-success" [disabled]="guardando() || formMedicamento.invalid">
+            {{ guardando() ? 'Guardando...' : 'Guardar' }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            [disabled]="guardando()"
+            (click)="cancelarFormulario()">
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<div class="card">
+  <div class="card-body">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <span class="text-muted">
+        Total de medicamentos: <strong>{{ totalElementos }}</strong>
+      </span>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <label class="form-label mb-0" for="orden">Ordenar por</label>
+        <select
+          id="orden"
+          class="form-select form-select-sm w-auto"
+          [ngModel]="orden"
+          (ngModelChange)="cambiarOrden($event)">
+          <option value="id,asc">Código interno (asc)</option>
+          <option value="nombre,asc">Nombre (A-Z)</option>
+          <option value="precio,asc">Precio (menor a mayor)</option>
+          <option value="precio,desc">Precio (mayor a menor)</option>
+          <option value="stock,asc">Stock (menor a mayor)</option>
+          <option value="fechaVencimiento,asc">Vencimiento (próximo primero)</option>
+        </select>
+        <label class="form-label mb-0" for="tamanio">Filas por página</label>
+        <select
+          id="tamanio"
+          class="form-select form-select-sm w-auto"
+          [ngModel]="tamanio"
+          (ngModelChange)="cambiarTamanio($event)">
+          <option [ngValue]="5">5</option>
+          <option [ngValue]="10">10</option>
+          <option [ngValue]="20">20</option>
+        </select>
+      </div>
+    </div>
+
+    @if (cargando()) {
+      <div class="alert alert-info d-flex align-items-center gap-2 mb-0" role="status">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        Cargando medicamentos...
+      </div>
+    } @else if (medicamentos().length === 0) {
+      <div class="alert alert-warning mb-0" role="alert">
+        No se encontraron medicamentos con los filtros seleccionados.
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Medicamento</th>
+              <th>Tipo</th>
+              <th class="text-end">Precio</th>
+              <th class="text-end">Stock</th>
+              <th>Vencimiento</th>
+              <th>Estados</th>
+              <th class="text-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (medicamento of medicamentos(); track medicamento.id) {
+              <tr>
+                <td><span class="codigo-medicamento">{{ medicamento.codigo }}</span></td>
+                <td>
+                  <div class="fw-semibold">{{ medicamento.nombre }}</div>
+                  <small class="text-muted">{{ medicamento.laboratorio }}</small>
+                </td>
+                <td>{{ medicamento.tipo }}</td>
+                <td class="text-end text-nowrap">S/ {{ medicamento.precio | number: '1.2-2' }}</td>
+                <td class="text-end">{{ medicamento.stock }}</td>
+                <td>{{ medicamento.fechaVencimiento | date: 'dd/MM/yyyy' }}</td>
+                <td>
+                  <div class="d-flex flex-column gap-1">
+                    <span
+                      class="badge"
+                      [class.badge-stock-bajo]="medicamento.estadoStock === 'STOCK BAJO'"
+                      [class.badge-stock-ok]="medicamento.estadoStock !== 'STOCK BAJO'">
+                      {{ medicamento.estadoStock }}
+                    </span>
+                    <span
+                      class="badge"
+                      [class.badge-vencido]="medicamento.estadoVencimiento === 'VENCIDO'"
+                      [class.badge-por-vencer]="medicamento.estadoVencimiento === 'POR VENCER'"
+                      [class.badge-vigente]="medicamento.estadoVencimiento === 'VIGENTE'">
+                      {{ medicamento.estadoVencimiento }}
+                    </span>
+                  </div>
+                </td>
+                <td class="text-end text-nowrap">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-primary me-1"
+                    title="Editar medicamento"
+                    aria-label="Editar medicamento"
+                    (click)="editar(medicamento)">
+                    <i class="bi bi-pencil-square"></i>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-danger"
+                    title="Eliminar medicamento"
+                    aria-label="Eliminar medicamento"
+                    (click)="eliminar(medicamento)">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+        <small class="text-muted">Página {{ pagina + 1 }} de {{ totalPaginas }}</small>
+        <nav aria-label="Paginación de medicamentos">
+          <ul class="pagination pagination-sm mb-0">
+            <li class="page-item" [class.disabled]="primera || cargando()">
+              <button type="button" class="page-link" [disabled]="primera || cargando()" (click)="anterior()">
+                Anterior
+              </button>
+            </li>
+            @for (p of paginas(); track p) {
+              <li class="page-item" [class.active]="p === pagina">
+                <button type="button" class="page-link" (click)="irPagina(p)">{{ p + 1 }}</button>
+              </li>
+            }
+            <li class="page-item" [class.disabled]="ultima || cargando()">
+              <button type="button" class="page-link" [disabled]="ultima || cargando()" (click)="siguiente()">
+                Siguiente
+              </button>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    }
+  </div>
+</div>
